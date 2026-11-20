@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<!--
+  Fazo — Deleting your account (the page Google Play asks for; DRAFT of 2026-11-13, not published)
+  =======================================================================
+  Self-contained: inline CSS + inline JS only. No external fonts, no CDN,
+  no external network requests. Shares the Sand/Rosé token system and the
+  SK/EN toggle mechanism with ./index.html (same data-sk/data-en pattern,
+  same swap script) so the legal pages feel like part of the same site.
+  Built from privacy.html's shell. See docs/android/play-release.md, section 6.
+-->
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<script>
+/* No-flash Look bootstrap — mirrors index.html exactly. */
+(function(){
+  try {
+    if (window.localStorage.getItem('satnik-landing-look') === 'rose') {
+      document.documentElement.setAttribute('data-look', 'rose');
+    }
+  } catch (e) { /* ignore */ }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fazo — Vymazanie účtu</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>👕</text></svg>">
+<meta name="description" content="Ako vymazať účet v aplikácii Fazo a všetky údaje s ním.">
+<meta name="robots" content="noindex, nofollow">
+<style>
+  /* ============================================================
+     TOKENS — copied from ./index.html so palette/type/spacing match.
+     ============================================================ */
+  :root{
+    --bg: #26221F;
+    --bg-elevated: #2D2925;
+    --surface: #332E29;
+    --surface-alt: #3C3630;
+    --surface-sunken: #1D1A17;
+    --border: #4B443D;
+    --border-strong: #5D554C;
+    --separator: rgba(255,255,255,0.10);
+    --hairline-highlight: rgba(255,246,230,0.06);
+
+    --text-primary: #E3BD86;
+    --text-secondary: #C6A576;
+    --text-tertiary: #9C8763;
+    --text-disabled: #6F6554;
+    --text-inverse: #26221F;
+
+    --accent: #E3BD86;
+    --accent-strong: #EFCE9C;
+    --accent-soft: #38322A;
+    --on-accent: #26221F;
+
+    --header-bg: rgba(38,34,31,0.82);
+
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 12px;
+    --space-lg: 16px;
+    --space-xl: 20px;
+    --space-xxl: 24px;
+    --space-xxxl: 32px;
+    --space-huge: 40px;
+    --space-giant: 48px;
+    --space-mega: 64px;
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-pill: 999px;
+
+    --font-display: Georgia, 'Times New Roman', Times, serif;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+    --fs-eyebrow: 0.8125rem;
+    --fs-h1: clamp(1.9rem, 1.5rem + 1.6vw, 2.6rem);
+    --fs-h2: clamp(1.3rem, 1.15rem + 0.6vw, 1.55rem);
+    --fs-h3: 1.1rem;
+    --fs-body-lg: 1.1875rem;
+    --fs-body: 1rem;
+    --fs-small: 0.9rem;
+    --fs-caption: 0.8125rem;
+
+    --measure: 70ch;
+
+    --dur-fast: 150ms;
+  }
+
+  :root[data-look="rose"]{
+    --bg: #25211E;
+    --bg-elevated: #2C2724;
+    --surface: #322C29;
+    --surface-alt: #3B3431;
+    --surface-sunken: #1C1917;
+    --border: #4A423E;
+    --border-strong: #5C534E;
+    --hairline-highlight: rgba(255,236,240,0.06);
+
+    --text-primary: #E2AAB8;
+    --text-secondary: #CA9AA6;
+    --text-tertiary: #A2808B;
+    --text-disabled: #6E5A5F;
+    --text-inverse: #25211E;
+
+    --accent: #E2AAB8;
+    --accent-strong: #EFC4CF;
+    --accent-soft: #3A2E31;
+    --on-accent: #25211E;
+
+    --header-bg: rgba(37,33,30,0.82);
+  }
+
+  /* ============================================================
+     RESET / BASE
+     ============================================================ */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  h1, h2, h3, p { margin: 0; }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-strong);
+    outline-offset: 3px;
+    border-radius: var(--radius-sm);
+  }
+
+  .skip-link{
+    position: absolute; left: -9999px; top: 0;
+    background: var(--accent); color: var(--on-accent);
+    padding: var(--space-sm) var(--space-lg);
+    border-radius: var(--radius-md);
+    z-index: 100;
+    font-weight: 600;
+  }
+  .skip-link:focus { left: var(--space-lg); top: var(--space-lg); }
+
+  .container {
+    max-width: 1120px;
+    margin-inline: auto;
+    padding-inline: clamp(20px, 5vw, 56px);
+  }
+
+  /* ============================================================
+     HEADER
+     ============================================================ */
+  header.site-header {
+    position: sticky; top: 0; z-index: 40;
+    background: var(--header-bg);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--separator);
+  }
+  .header-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-block: var(--space-md);
+    gap: var(--space-md);
+    flex-wrap: wrap;
+  }
+  .back-link {
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-decoration: none;
+    letter-spacing: -0.01em;
+  }
+  .back-link:hover { color: var(--accent-strong); }
+  .header-actions {
+    display: flex; align-items: center; justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: var(--space-sm) var(--space-md);
+  }
+  .lang-toggle, .look-toggle {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    padding: 2px;
+    background: var(--surface);
+  }
+  .lang-toggle button, .look-toggle button {
+    border: none; background: transparent; cursor: pointer;
+    padding: 6px 12px; border-radius: var(--radius-pill);
+    font-size: var(--fs-caption); font-weight: 600; color: var(--text-tertiary);
+    transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+  }
+  .lang-toggle button.active, .look-toggle button.active { background: var(--accent); color: var(--on-accent); }
+
+  /* ============================================================
+     DOCUMENT CONTENT
+     ============================================================ */
+  main { display: flex; justify-content: center; }
+  .doc {
+    width: 100%;
+    max-width: var(--measure);
+    padding-inline: clamp(20px, 5vw, 56px);
+    padding-block: var(--space-giant) var(--space-mega);
+  }
+  .doc-header { margin-bottom: var(--space-xxxl); }
+  .eyebrow {
+    font-size: var(--fs-eyebrow);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    display: inline-block;
+    margin-bottom: var(--space-md);
+  }
+  h1 { font-family: var(--font-display); font-weight: 600; font-size: var(--fs-h1); line-height: 1.15; color: var(--text-primary); }
+  .doc-status {
+    margin-top: var(--space-md);
+    color: var(--text-tertiary);
+    font-size: var(--fs-small);
+  }
+  h2 {
+    font-family: var(--font-display); font-weight: 600; font-size: var(--fs-h2);
+    color: var(--text-primary);
+    margin-top: var(--space-mega);
+    margin-bottom: var(--space-lg);
+    padding-top: var(--space-lg);
+    border-top: 1px solid var(--separator);
+  }
+  section:first-of-type h2 { margin-top: var(--space-xxxl); }
+  h3 { font-family: var(--font-display); font-weight: 600; font-size: var(--fs-h3); color: var(--text-primary); margin-bottom: var(--space-sm); }
+  p { color: var(--text-secondary); margin-bottom: var(--space-lg); }
+  strong { color: var(--text-primary); font-weight: 600; }
+  ul.doc-list { margin-bottom: var(--space-lg); }
+  ul.doc-list li {
+    color: var(--text-secondary);
+    padding-left: var(--space-xl);
+    position: relative;
+    margin-bottom: var(--space-sm);
+  }
+  ul.doc-list li::before {
+    content: "";
+    position: absolute; left: 4px; top: 0.6em;
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--text-tertiary);
+  }
+  a.inline-link { color: var(--text-primary); text-decoration: underline; text-underline-offset: 2px; }
+  a.inline-link:hover { color: var(--accent-strong); }
+
+  .table-wrap { overflow-x: auto; margin-bottom: var(--space-lg); }
+  table.doc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-small);
+    min-width: 480px;
+  }
+  table.doc-table th, table.doc-table td {
+    text-align: left;
+    padding: var(--space-sm) var(--space-md);
+    border-bottom: 1px solid var(--separator);
+    color: var(--text-secondary);
+  }
+  table.doc-table th {
+    color: var(--text-primary);
+    font-weight: 600;
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  /* ============================================================
+     FOOTER
+     ============================================================ */
+  footer.site-footer { padding-block: var(--space-xxl); border-top: 1px solid var(--separator); }
+  .footer-row {
+    display: flex; flex-direction: column; gap: var(--space-md);
+    align-items: center; text-align: center;
+  }
+  @media (min-width: 640px){
+    .footer-row { flex-direction: row; justify-content: space-between; text-align: left; }
+  }
+  .footer-links { display: flex; gap: var(--space-lg); }
+  .footer-links a { text-decoration: none; color: var(--text-tertiary); font-size: var(--fs-caption); }
+  .footer-links a:hover { color: var(--text-secondary); }
+  .footer-copy { color: var(--text-disabled); font-size: var(--fs-caption); }
+
+  .sr-only {
+    position: absolute; width: 1px; height: 1px;
+    padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+  }
+</style>
+</head>
+<body>
+
+<a class="skip-link" data-sk="Preskočiť na obsah" data-en="Skip to content" href="#main">Preskočiť na obsah</a>
+
+<header class="site-header">
+  <div class="container header-row">
+    <a class="back-link" href="./index.html" data-sk="← Fazo" data-en="← Fazo">← Fazo</a>
+    <div class="header-actions">
+      <div class="look-toggle" role="group" aria-label="Vzhľad / Look">
+        <button type="button" data-look-opt="sand" class="active" aria-pressed="true">Sand</button>
+        <button type="button" data-look-opt="rose" aria-pressed="false">Rosé</button>
+      </div>
+      <div class="lang-toggle" role="group" aria-label="Jazyk / Language">
+        <button type="button" data-lang-opt="sk" class="active" aria-pressed="true">SK</button>
+        <button type="button" data-lang-opt="en" aria-pressed="false">EN</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<article class="doc">
+
+  <div class="doc-header">
+    <span class="eyebrow" data-sk="Právne informácie" data-en="Legal">Právne informácie</span>
+    <h1 data-sk="Vymazanie účtu Fazo" data-en="Deleting your Fazo account">Vymazanie účtu Fazo</h1>
+    <p class="doc-status" data-sk="Aplikácia Fazo · MPTC Technologies s.r.o." data-en="The Fazo app · MPTC Technologies s.r.o.">Aplikácia Fazo · MPTC Technologies s.r.o.</p>
+  </div>
+
+  <section>
+    <h2 data-sk="1. V aplikácii" data-en="1. In the app">1. V aplikácii</h2>
+    <p data-sk="Účet aj so všetkými údajmi vymažete priamo v aplikácii Fazo:" data-en="You delete your account and all its data right in the Fazo app:">Účet aj so všetkými údajmi vymažete priamo v aplikácii Fazo:</p>
+    <ul class="doc-list">
+      <li data-sk="Otvorte Profil a v ňom Nastavenia." data-en="Open Profile, then Settings.">Otvorte Profil a v ňom Nastavenia.</li>
+      <li data-sk="V časti Účet ťuknite na „Vymazať účet“." data-en="Under Account, tap “Delete account”.">V časti Účet ťuknite na „Vymazať účet“.</li>
+      <li data-sk="Potvrďte vymazanie." data-en="Confirm the deletion.">Potvrďte vymazanie.</li>
+    </ul>
+    <p data-sk="Účet sa vymaže hneď a nedá sa obnoviť." data-en="The account is deleted at once and cannot be restored.">Účet sa vymaže hneď a nedá sa obnoviť.</p>
+  </section>
+
+  <section>
+    <h2 data-sk="2. Bez aplikácie" data-en="2. Without the app">2. Bez aplikácie</h2>
+    <p><span data-sk="Ak sa do aplikácie neviete dostať, napíšte z e-mailovej adresy svojho účtu na " data-en="If you cannot get into the app, write from the e-mail address of your account to ">Ak sa do aplikácie neviete dostať, napíšte z e-mailovej adresy svojho účtu na </span><strong><a class="inline-link" href="mailto:martinorolin12@gmail.com?subject=Fazo%20-%20vymazanie%20%C3%BA%C4%8Dtu">martinorolin12@gmail.com</a></strong><span data-sk=" s predmetom „Fazo – vymazanie účtu“. Účet vymažeme najneskôr do 30 dní a vymazanie vám potvrdíme." data-en=" with the subject “Fazo – delete my account”. We delete the account within 30 days at the latest and confirm it to you."> s predmetom „Fazo – vymazanie účtu“. Účet vymažeme najneskôr do 30 dní a vymazanie vám potvrdíme.</span></p>
+  </section>
+
+  <section>
+    <h2 data-sk="3. Čo sa vymaže" data-en="3. What is deleted">3. Čo sa vymaže</h2>
+    <ul class="doc-list">
+      <li data-sk="Prihlasovacie údaje a profil." data-en="Your sign-in details and profile.">Prihlasovacie údaje a profil.</li>
+      <li data-sk="Fotky oblečenia, kúsky a ich údaje, outfity, plán, cesty, hodnotenia a štatistiky." data-en="Photos of your clothes, your pieces and their details, outfits, the plan, trips, ratings and statistics.">Fotky oblečenia, kúsky a ich údaje, outfity, plán, cesty, hodnotenia a štatistiky.</li>
+      <li data-sk="Vaše príspevky Fazos, komentáre a zoznam ľudí, ktorých sledujete." data-en="Your Fazos, your comments and the list of people you follow.">Vaše príspevky Fazos, komentáre a zoznam ľudí, ktorých sledujete.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 data-sk="4. Čo ostáva" data-en="4. What remains">4. Čo ostáva</h2>
+    <ul class="doc-list">
+      <li data-sk="Počty použitia AI funkcií, z ktorých sa pri vymazaní odstráni väzba na účet. Slúžia len na súčet nákladov a s vami sa už nedajú spojiť." data-en="Counts of AI feature use, from which the link to the account is removed on deletion. They serve only to add up costs and can no longer be connected to you.">Počty použitia AI funkcií, z ktorých sa pri vymazaní odstráni väzba na účet. Slúžia len na súčet nákladov a s vami sa už nedajú spojiť.</li>
+      <li data-sk="Hlásenia chýb aplikácie. Účet ani e-mail neobsahujú." data-en="App error reports. They hold neither the account nor the e-mail.">Hlásenia chýb aplikácie. Účet ani e-mail neobsahujú.</li>
+      <li data-sk="Nákupy eviduje obchod (Google Play alebo App Store), nie my. Vymazanie účtu predplatné nezruší: zrušíte ho v nastaveniach obchodu." data-en="Purchases are recorded by the store (Google Play or the App Store), not by us. Deleting the account does not cancel a subscription: cancel it in the store settings.">Nákupy eviduje obchod (Google Play alebo App Store), nie my. Vymazanie účtu predplatné nezruší: zrušíte ho v nastaveniach obchodu.</li>
+    </ul>
+    <p data-sk="V záložných kópiách databázy môžu vymazané údaje ostať najviac 30 dní. Potom zmiznú aj odtiaľ." data-en="Deleted data can stay in backup copies of the database for 30 days at most. After that it is gone from there too.">V záložných kópiách databázy môžu vymazané údaje ostať najviac 30 dní. Potom zmiznú aj odtiaľ.</p>
+  </section>
+
+  <section>
+    <h2 data-sk="5. Len časť údajov" data-en="5. Only some of your data">5. Len časť údajov</h2>
+    <p data-sk="Jednotlivé kúsky, outfity, príspevky a komentáre vymažete v aplikácii aj bez vymazania účtu. Zálohu svojich údajov si pred vymazaním stiahnete v Profile." data-en="You can delete single pieces, outfits, Fazos and comments in the app without deleting the account. Before deleting, you can download a backup of your data in Profile.">Jednotlivé kúsky, outfity, príspevky a komentáre vymažete v aplikácii aj bez vymazania účtu. Zálohu svojich údajov si pred vymazaním stiahnete v Profile.</p>
+  </section>
+
+</article>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-row">
+    <p class="footer-copy">&copy; 2026 MPTC Technologies s.r.o.</p>
+    <ul class="footer-links">
+      <li><a href="./privacy.html" data-sk="Ochrana súkromia" data-en="Privacy Policy">Ochrana súkromia</a></li>
+      <li><a href="./terms.html" data-sk="Podmienky používania" data-en="Terms of Use">Podmienky používania</a></li>
+      <li><a href="./index.html" data-sk="Domov" data-en="Home">Domov</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script>
+(function(){
+  'use strict';
+
+  function applyLang(lang){
+    var isEn = lang === 'en';
+    document.documentElement.lang = isEn ? 'en' : 'sk';
+
+    var textNodes = document.querySelectorAll('[data-sk]');
+    for (var i = 0; i < textNodes.length; i++){
+      var el = textNodes[i];
+      var val = el.getAttribute(isEn ? 'data-en' : 'data-sk');
+      if (val !== null) { el.textContent = val; }
+    }
+
+    var opts = document.querySelectorAll('.lang-toggle button');
+    for (var m = 0; m < opts.length; m++){
+      var opt = opts[m];
+      var isActive = opt.getAttribute('data-lang-opt') === lang;
+      opt.classList.toggle('active', isActive);
+      opt.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    }
+
+    try { window.localStorage.setItem('satnik-landing-lang', lang); } catch (e) { /* ignore */ }
+  }
+
+  var toggleButtons = document.querySelectorAll('.lang-toggle button');
+  for (var n = 0; n < toggleButtons.length; n++){
+    toggleButtons[n].addEventListener('click', function(ev){
+      applyLang(ev.currentTarget.getAttribute('data-lang-opt'));
+    });
+  }
+
+  var saved = null;
+  try { saved = window.localStorage.getItem('satnik-landing-lang'); } catch (e) { /* ignore */ }
+  if (saved === 'en') { applyLang('en'); }
+
+  function applyLook(look){
+    var isRose = look === 'rose';
+    if (isRose) { document.documentElement.setAttribute('data-look', 'rose'); }
+    else { document.documentElement.removeAttribute('data-look'); }
+
+    var lookOpts = document.querySelectorAll('.look-toggle button');
+    for (var q = 0; q < lookOpts.length; q++){
+      var lookOpt = lookOpts[q];
+      var isLookActive = lookOpt.getAttribute('data-look-opt') === look;
+      lookOpt.classList.toggle('active', isLookActive);
+      lookOpt.setAttribute('aria-pressed', isLookActive ? 'true' : 'false');
+    }
+
+    try { window.localStorage.setItem('satnik-landing-look', look); } catch (e) { /* ignore */ }
+  }
+
+  var lookButtons = document.querySelectorAll('.look-toggle button');
+  for (var p = 0; p < lookButtons.length; p++){
+    lookButtons[p].addEventListener('click', function(ev){
+      applyLook(ev.currentTarget.getAttribute('data-look-opt'));
+    });
+  }
+
+  var savedLook = null;
+  try { savedLook = window.localStorage.getItem('satnik-landing-look'); } catch (e) { /* ignore */ }
+  if (savedLook === 'rose') { applyLook('rose'); }
+})();
+</script>
+
+</body>
+</html>
